@@ -1,147 +1,164 @@
-import * as THREE from 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js';
+/**
+ * PROJECT: <?= $domainTitle ?>
+ * ROLE: AI Web Assistant
+ * STACK: GSAP, ScrollTrigger, Lucide Icons, Vanilla-Tilt
+ */
+
+// 1. Регистрация плагина
+gsap.registerPlugin(ScrollTrigger);
+
+
 
 document.addEventListener('DOMContentLoaded', () => {
     
-    // --- 1. Инициализация иконок ---
-    if (typeof lucide !== 'undefined') lucide.createIcons();
+    // --- ИНИЦИАЛИЗАЦИЯ ИКОНОК ---
+    lucide.createIcons();
 
-    // --- 2. Мобильное меню («Бургер») ---
+    // --- МОБИЛЬНОЕ МЕНЮ ---
     const burger = document.querySelector('.burger');
     const mobileMenu = document.querySelector('.mobile-menu');
-    const closeMenu = document.querySelector('.mobile-menu__close');
-    const menuLinks = document.querySelectorAll('.mobile-menu__link');
+    const mobileLinks = document.querySelectorAll('.mobile-nav__link');
 
-    const toggleMenu = () => mobileMenu.classList.toggle('mobile-menu--active');
-
-    burger?.addEventListener('click', toggleMenu);
-    closeMenu?.addEventListener('click', toggleMenu);
-    menuLinks.forEach(link => link.addEventListener('click', toggleMenu));
-
-    // --- 3. Header Scroll Effect ---
-    const header = document.querySelector('.header');
-    window.addEventListener('scroll', () => {
-        header?.classList.toggle('header--scrolled', window.scrollY > 50);
-    });
-
-    // --- 4. Three.js Hero Scene ---
-    const initHeroScene = () => {
-        const container = document.getElementById('hero-canvas');
-        if (!container) return;
-
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
-        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        container.appendChild(renderer.domElement);
-
-        const geometry = new THREE.BufferGeometry();
-        const vertices = [];
-        for (let i = 0; i < 4000; i++) {
-            vertices.push(THREE.MathUtils.randFloatSpread(2000), THREE.MathUtils.randFloatSpread(2000), THREE.MathUtils.randFloatSpread(2000));
-        }
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-        const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0x635BFF, size: 2, transparent: true, opacity: 0.6 }));
-        scene.add(points);
-        camera.position.z = 1000;
-
-        let mouseX = 0, mouseY = 0;
-        document.addEventListener('mousemove', (e) => {
-            mouseX = (e.clientX - window.innerWidth / 2) / 150;
-            mouseY = (e.clientY - window.innerHeight / 2) / 150;
-        });
-
-        const animate = () => {
-            requestAnimationFrame(animate);
-            points.rotation.x += 0.0005; points.rotation.y += 0.0005;
-            camera.position.x += (mouseX - camera.position.x) * 0.05;
-            camera.position.y += (-mouseY - camera.position.y) * 0.05;
-            camera.lookAt(scene.position);
-            renderer.render(scene, camera);
-        };
-        animate();
+    const toggleMenu = () => {
+        burger.classList.toggle('active');
+        mobileMenu.classList.toggle('active');
+        document.body.style.overflow = mobileMenu.classList.contains('active') ? 'hidden' : '';
     };
 
-    // --- 5. Image Morphing (Strategies) ---
-    const initStrategyMorph = () => {
-        const items = document.querySelectorAll('.strategy-item');
-        const morphImg = document.querySelector('.morph-img');
-        const shapes = {
-            circle: 'circle(45% at 50% 50%)',
-            polygon: 'polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%)',
-            blob: 'polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%)'
-        };
-        items.forEach(item => {
-            item.addEventListener('mouseenter', () => {
-                items.forEach(i => i.classList.remove('active'));
-                item.classList.add('active');
-                if(morphImg) morphImg.style.clipPath = shapes[item.dataset.shape] || shapes.circle;
-            });
+    if (burger) {
+        burger.addEventListener('click', toggleMenu);
+    }
+    mobileLinks.forEach(link => link.addEventListener('click', toggleMenu));
+
+    // --- COOKIE POPUP ---
+    const cookiePopup = document.getElementById('cookie-popup');
+    const acceptBtn = document.getElementById('accept-cookies');
+
+    if (cookiePopup && !localStorage.getItem('cookiesAccepted')) {
+        setTimeout(() => cookiePopup.classList.add('active'), 2000);
+    }
+
+    if (acceptBtn) {
+        acceptBtn.addEventListener('click', () => {
+            localStorage.setItem('cookiesAccepted', 'true');
+            cookiePopup.classList.remove('active');
         });
-    };
+    }
 
-    // --- 6. Контактная форма + Валидация телефона + Капча ---
-    const initContactForm = () => {
-        const form = document.getElementById('ajax-form');
-        const phoneInput = document.getElementById('phone');
-        const questionEl = document.getElementById('captcha-question');
-        const messageEl = document.getElementById('form-message');
+    // --- ВАЛИДАЦИЯ ФОРМЫ ---
+    const phoneInput = document.getElementById('phone-input');
+    const contactForm = document.getElementById('ai-form');
+    const formStatus = document.getElementById('form-status');
+    const captchaQuestion = document.getElementById('captcha-question');
+    const captchaInput = document.getElementById('captcha-answer');
 
-        if (!form) return;
-
-        // Валидация телефона (только цифры и +)
-        phoneInput?.addEventListener('input', (e) => {
-            e.target.value = e.target.value.replace(/[^\d+]/g, '');
+    // Только цифры в телефоне
+    if (phoneInput) {
+        phoneInput.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/\D/g, '');
         });
+    }
 
-        // Генерация капчи
-        let n1 = Math.floor(Math.random() * 10), n2 = Math.floor(Math.random() * 10);
-        if(questionEl) questionEl.textContent = `${n1} + ${n2}`;
+    // Простая капча
+    let correctAnswer = 0;
+    if (captchaQuestion) {
+        const n1 = Math.floor(Math.random() * 10);
+        const n2 = Math.floor(Math.random() * 5);
+        correctAnswer = n1 + n2;
+        captchaQuestion.innerText = `${n1} + ${n2} =`;
+    }
 
-        form.addEventListener('submit', async (e) => {
+    if (contactForm) {
+        contactForm.addEventListener('submit', (e) => {
             e.preventDefault();
-            const answer = parseInt(document.getElementById('captcha-answer').value);
-            if (answer !== (n1 + n2)) {
-                messageEl.textContent = "Ошибка капчи!";
-                messageEl.className = "form-message error";
+            const userAnswer = parseInt(captchaInput.value);
+
+            if (userAnswer !== correctAnswer) {
+                formStatus.innerText = "Ошибка капчи!";
+                formStatus.className = "form-status error";
                 return;
             }
 
-            const btn = form.querySelector('button');
-            btn.disabled = true; btn.textContent = "Отправка...";
+            formStatus.innerText = "Отправка данных...";
+            formStatus.className = "form-status success";
 
-            await new Promise(r => setTimeout(r, 1500)); // Имитация AJAX
-            
-            messageEl.textContent = "Успешно отправлено!";
-            messageEl.className = "form-message success";
-            form.reset();
-            btn.disabled = false; btn.innerHTML = 'Отправить запрос <i data-lucide="send"></i>';
-            if (typeof lucide !== 'undefined') lucide.createIcons();
-        });
-    };
-
-    // --- 7. Cookie Popup ---
-    const initCookiePopup = () => {
-        const popup = document.getElementById('cookie-popup');
-        const acceptBtn = document.getElementById('cookie-accept');
-        if (!localStorage.getItem('cookies_accepted')) {
-            setTimeout(() => popup?.classList.add('cookie-popup--active'), 2000);
-        }
-        acceptBtn?.addEventListener('click', () => {
-            localStorage.setItem('cookies_accepted', 'true');
-            popup?.classList.remove('cookie-popup--active');
-        });
-    };
-
-    // --- Запуск ---
-    initHeroScene();
-    initStrategyMorph();
-    initContactForm();
-    initCookiePopup();
-    if (typeof Swiper !== 'undefined') {
-        new Swiper('.insights-slider', {
-            slidesPerView: 1, spaceBetween: 30, loop: true,
-            navigation: { nextEl: '.swiper-button-next-custom', prevEl: '.swiper-button-prev-custom' },
-            breakpoints: { 768: { slidesPerView: 2 }, 1024: { slidesPerView: 3 } }
+            setTimeout(() => {
+                formStatus.innerText = "Успешно! Мы свяжемся с вами в ближайшее время.";
+                contactForm.reset();
+            }, 1500);
         });
     }
+
+    // ==========================================
+    // --- АНИМАЦИИ GSAP (ГЛАВНЫЙ БЛОК) ---
+    // ==========================================
+
+    // Устанавливаем начальные состояния (вместо CSS), чтобы избежать "невидимости"
+    gsap.set('.tilt-card, .blog__card, .timeline__item', { opacity: 0, y: 50 });
+    gsap.set('.hero__content > *', { opacity: 0, y: 30 });
+
+    // 1. АНИМАЦИЯ HERO (Сразу при загрузке)
+    const heroTl = gsap.timeline({ delay: 0.5 });
+    heroTl
+        .to('.hero__bg-glow', { opacity: 1, duration: 2 })
+        .to('.neural-svg', { opacity: 1, scale: 1, duration: 1 }, "-=1.5")
+        .to('.neural-path', { strokeDashoffset: 0, duration: 2, stagger: 0.1 }, "-=1")
+        .to('.neural-node', { opacity: 1, scale: 1, stagger: 0.05 }, "-=1.5")
+        .to('.hero__content > *', { opacity: 1, y: 0, stagger: 0.2, duration: 0.8 }, "-=1");
+
+    // 2. АНИМАЦИЯ СЕКЦИИ LEARNING (Карточки)
+    ScrollTrigger.batch(".tilt-card", {
+        start: "top 92%",
+        onEnter: batch => gsap.to(batch, { opacity: 1, y: 0, stagger: 0.2, overwrite: true }),
+        once: true
+    });
+
+    // 3. АНИМАЦИЯ ТЕХНОЛОГИЙ (Заголовок)
+    gsap.from('.tech .section-header', {
+        scrollTrigger: {
+            trigger: '.tech',
+            start: "top 80%",
+        },
+        opacity: 0,
+        y: 30,
+        duration: 1
+    });
+
+    // 4. АНИМАЦИЯ ТАЙМЛАЙНА
+    // Линия
+    gsap.to('.timeline__line', {
+        scrollTrigger: {
+            trigger: '.timeline',
+            start: "top 70%",
+            end: "bottom 80%",
+            scrub: 1
+        },
+        height: '100%',
+        ease: 'none'
+    });
+
+    // Элементы таймлайна по очереди
+    document.querySelectorAll('.timeline__item').forEach((item) => {
+        gsap.to(item, {
+            scrollTrigger: {
+                trigger: item,
+                start: "top 85%",
+            },
+            opacity: 1,
+            y: 0,
+            duration: 0.8
+        });
+    });
+
+    // 5. АНИМАЦИЯ БЛОГА
+    ScrollTrigger.batch(".blog__card", {
+        start: "top 90%",
+        onEnter: batch => gsap.to(batch, { opacity: 1, y: 0, stagger: 0.15, overwrite: true }),
+        once: true
+    });
+
+    // Фикс для корректного пересчета при скролл-снапе
+    window.addEventListener('load', () => {
+        ScrollTrigger.refresh();
+    });
 });
